@@ -1,0 +1,151 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+//generator client {
+//  provider = "prisma-client"
+//  output   = "../generated/prisma"
+//}
+
+//datasource db {
+//  provider = "postgresql"
+//  url      = env("DATABASE_URL")
+//}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+//datasource db {
+//  provider = "postgresql"
+//  url      = env("DATABASE_URL")
+//}
+
+enum UserRole {
+  CUSTOMER
+  STAFF
+  ADMIN
+}
+
+enum TicketStatus {
+  WAITING
+  CALLED
+  SERVING
+  COMPLETED
+  SKIPPED
+  CANCELLED
+}
+
+model User {
+  id        String   @id @default(uuid())
+  fullName  String
+  email     String   @unique
+  password  String
+  phone     String?  @unique
+  role      UserRole @default(CUSTOMER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tickets     Ticket[]
+  assignments StaffBranchAssignment[]
+  counters    Counter[]
+}
+
+model Branch {
+  id        String   @id @default(uuid())
+  name      String
+  address   String
+  phone     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  services       Service[]
+  tickets        Ticket[]
+  assignments    StaffBranchAssignment[]
+  counters       Counter[]
+  queueSequences QueueSequence[]
+}
+
+model Service {
+  id              String   @id @default(uuid())
+  name            String
+  description     String?
+  averageDuration Int      @default(10)
+  isActive        Boolean  @default(true)
+  branchId        String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  branch         Branch          @relation(fields: [branchId], references: [id])
+  tickets        Ticket[]
+  queueSequences QueueSequence[]
+}
+
+model Ticket {
+  id        String       @id @default(uuid())
+  number    Int
+  status    TicketStatus @default(WAITING)
+  queueDate DateTime     @default(now()) @db.Date
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  userId    String
+  branchId  String
+  serviceId String
+  counterId String?
+
+  user    User     @relation(fields: [userId], references: [id])
+  branch  Branch   @relation(fields: [branchId], references: [id])
+  service Service  @relation(fields: [serviceId], references: [id])
+  counter Counter? @relation(fields: [counterId], references: [id])
+
+  @@unique([branchId, serviceId, queueDate, number])
+}
+
+model StaffBranchAssignment {
+  id        String   @id @default(uuid())
+  userId    String
+  branchId  String
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id])
+  branch Branch @relation(fields: [branchId], references: [id])
+
+  @@unique([userId, branchId])
+}
+
+model Counter {
+  id        String   @id @default(uuid())
+  name      String
+  isActive  Boolean  @default(true)
+  branchId  String
+  staffId   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  branch  Branch   @relation(fields: [branchId], references: [id])
+  staff   User?    @relation(fields: [staffId], references: [id])
+  tickets Ticket[]
+}
+
+model QueueSequence {
+  id         String   @id @default(uuid())
+  branchId   String
+  serviceId  String
+  queueDate  DateTime @db.Date
+  lastNumber Int      @default(0)
+
+  branch  Branch  @relation(fields: [branchId], references: [id])
+  service Service @relation(fields: [serviceId], references: [id])
+
+  @@unique([branchId, serviceId, queueDate])
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
